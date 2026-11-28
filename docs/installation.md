@@ -48,9 +48,11 @@ python -m design_forge.server
 
 ### 2) Java service
 
+Install JDK 21 and Maven 3.6.3 or newer.
+
 ```bash
 cd java
-./mvnw clean package
+mvn clean package
 java -jar target/designforge-java-0.1.0.jar
 ```
 
