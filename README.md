@@ -9,13 +9,13 @@
 
 DesignForge MCP is a small, two-part starter for CAD design workflows driven by an AI assistant. A Python [Model Context Protocol](https://modelcontextprotocol.io/) server exposes design tools an MCP client (such as Claude Desktop or another MCP host) can call, and an optional Java Spring Boot service tracks design tasks over REST.
 
-![DesignForge MCP overview: an MCP client calls the Python server's four tools, with an optional Java task API alongside](docs/assets/design-forge-overview.png)
+![DesignForge MCP overview: an MCP client calls the Python server's tools, with an optional Java task API alongside](docs/assets/design-forge-overview.png)
 
-**Honest scope:** today the Python tools create and validate design *metadata* — session records, parametric model specifications, and export requests. They do **not** drive a CAD kernel yet: no geometry is generated, inspected, or written to disk, and tool results say so explicitly. The intended next step is a FreeCAD (or similar) bridge behind the same tool interface. If you want working CAD control today, this is a scaffold to build on, not a finished CAD agent.
+**Honest scope:** four of the Python tools create and validate design *metadata* — session records, parametric model specifications, and export requests. They do **not** drive a CAD kernel yet: no geometry is generated, inspected, or written to disk, and tool results say so explicitly. The fifth tool, `analyze_cantilever_beam`, does compute real numbers: closed-form Euler–Bernoulli stress, deflection, and safety factor for a rectangular cantilever, with warnings when the input leaves the range where that theory is valid. The intended next step is a FreeCAD (or similar) bridge behind the same tool interface. If you want working CAD control today, this is a scaffold plus a beam calculator, not a finished CAD agent.
 
 ## Tools
 
-The MCP server (`designforge`) exposes exactly four tools:
+The MCP server (`designforge`) exposes exactly five tools:
 
 | Tool | Arguments | What it returns |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ The MCP server (`designforge`) exposes exactly four tools:
 | `generate_parametric_model` | `model_name`, `dimensions` (name → positive number) | A validated model specification, `status: ready_for_generation` |
 | `inspect_model` | `model_name` | `status: metadata_only` with a warning — no components are invented without a CAD backend |
 | `export_design` | `model_name`, `format_name` (`step`/`stl`/`obj`/`png`, default `step`) | An export *request* with the intended `output_path`; no file is written yet |
+| `analyze_cantilever_beam` | `length_m`, `width_m`, `height_m`, `tip_load_n`, optional `material`, `include_self_weight` | Real closed-form results: peak bending/shear stress, tip deflection and slope, safety factor against yield, plus validity warnings |
 
 Invalid input (blank names, empty/non-positive/non-finite dimensions, unsupported formats, path separators in model names) is rejected with an error instead of being silently accepted.
 
@@ -59,7 +60,7 @@ Point your MCP client at the virtual environment's Python so the package is impo
 }
 ```
 
-On Windows the command path ends in `.venv\Scripts\python.exe`. After restarting the client, the four tools above should be listed under the `designforge` server.
+On Windows the command path ends in `.venv\Scripts\python.exe`. After restarting the client, the five tools above should be listed under the `designforge` server.
 
 ## Optional: Java task API
 
@@ -102,6 +103,48 @@ The Python layer is where a CAD bridge belongs: each tool already validates its 
 - `examples/` — a runnable parametric-spec example (`cantilever_fem.py`; spec only, no FEM solver)
 - `docs/` — installation, configuration, tools, execution, and examples guides
 - `tests/` — repository-level regression tests
+- `benchmarks/` — beam accuracy/throughput benchmark (also a CI gate)
+
+## Beam analysis
+
+`analyze_cantilever_beam` (`python/design_forge/beam.py`, no MCP dependency,
+so it is usable as a plain library) superposes a tip point load and the
+beam's own weight for a prismatic rectangular section:
+`sigma = M / (b h^2 / 6)`, `delta = P L^3 / (3 E I) + q L^4 / (8 E I)` with
+`I = b h^3 / 12`. Materials are typical presets (structural steel,
+aluminium 6061-T6, Ti-6Al-4V, ABS) and every property can be overridden.
+It warns instead of staying silent when length/height < 10 (shear
+deformation matters), deflection exceeds L/10 (small-deflection theory
+breaks), stress exceeds yield, or the safety factor drops below 1.5.
+
+Example — 1 m steel cantilever, 50×100 mm section, 1 kN tip load,
+self-weight included (`examples/cantilever_fem.py`):
+
+```text
+peak bending stress : 14.31 MPa
+tip deflection      : 0.458 mm
+safety factor (yield): 17.5
+```
+
+### Measured accuracy and speed
+
+`benchmarks/beam_benchmark.py` recomputes stress and deflection through
+the independent textbook shortcuts `sigma = 6PL/(b h^2)` and
+`delta = 4PL^3/(E b h^3)` over a 432-case grid (4 lengths × 3 widths ×
+3 heights × 3 loads × 4 materials, self-weight off so the shortcuts apply
+exactly) and times full analyses. Measured 2026-12-21 on this repo's dev
+machine (Python 3.12.3, Linux x86-64):
+
+| Check | Result |
+| --- | --- |
+| Max relative error, stress vs `6PL/(b h^2)` | 2.4e-16 (floating-point noise) |
+| Max relative error, deflection vs `4PL^3/(E b h^3)` | 3.1e-16 |
+| Throughput, full analysis incl. validation | 120,000–230,000 analyses/sec across runs (median of 5×20,000 per run; varies with machine load) |
+
+CI re-runs the benchmark and fails if either error rises above 1e-9.
+These numbers verify the implementation against the same theory — they
+say nothing about how well Euler–Bernoulli models a real part, which is
+what the warnings and the limitations below are about.
 
 ## Tests
 
@@ -110,11 +153,18 @@ pip install -e ./python pytest
 python -m pytest -q tests python/tests
 ```
 
-CI runs the same suites plus syntax/undefined-name checks on every push and pull request to `main`.
+25 tests: tool validation (including duplicate dimension names after
+trimming, which used to silently overwrite), beam results against
+independently written formulas, scaling laws (deflection ∝ L³ and ∝ 1/h³),
+self-weight superposition, material presets/overrides, and every warning
+path. CI runs them on Python 3.10 and 3.12, plus syntax/undefined-name
+checks, the benchmark accuracy gate, and the Java service's Maven tests
+on JDK 21, on every push and pull request to `main`.
 
 ## Limitations
 
 - No CAD backend: no geometry generation, inspection, FEM, or file export happens yet.
+- Beam analysis is Euler–Bernoulli only: rectangular prismatic sections, static tip load plus self-weight. No fatigue, buckling, stress concentrations, dynamics, or non-rectangular sections — use FEM and a design code for anything load-bearing.
 - Sessions and Java tasks are in-memory only; nothing persists across restarts.
 - The Python server and Java API do not call each other.
 - No authentication on the Java API — do not expose it beyond localhost as-is.

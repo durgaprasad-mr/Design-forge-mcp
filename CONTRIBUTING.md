@@ -31,7 +31,7 @@ mvn clean package
 
 ## Good first contributions
 
-- A FreeCAD (or other CAD) bridge behind the existing four tools.
+- A FreeCAD (or other CAD) bridge behind the existing tools.
 - Migrating the server from the mcp 1.x `FastMCP` API to the mcp 2.x `MCPServer` API, then relaxing the version cap in `python/pyproject.toml`.
 - Persistence for the Java task API.
 

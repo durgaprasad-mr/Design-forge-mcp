@@ -1,8 +1,10 @@
 """DesignForge MCP server.
 
-Exposes four design-workflow tools over the Model Context Protocol (stdio).
-The tools currently build and validate design *metadata* — session records,
-parametric model specifications, and export requests. They do not drive a
+Exposes five design-workflow tools over the Model Context Protocol (stdio).
+Four build and validate design *metadata* — session records, parametric
+model specifications, and export requests; the fifth
+(``analyze_cantilever_beam``) computes real closed-form beam mechanics
+(see :mod:`design_forge.beam`). None of them drives a
 CAD kernel: no geometry is generated, inspected, or written to disk until a
 CAD backend (for example a FreeCAD bridge) is connected. Tool results say so
 explicitly instead of claiming work that did not happen.
@@ -17,16 +19,25 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from .beam import analyze_cantilever
+
 mcp = FastMCP("designforge")
 
 SUPPORTED_EXPORT_FORMATS = {"step", "stl", "obj", "png"}
 _SAFE_MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
+MAX_NAME_LENGTH = 128
+MAX_DIMENSIONS = 64
+
+
 def _require_text(value: str, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field} must be a non-empty string")
-    return value.strip()
+    value = value.strip()
+    if len(value) > MAX_NAME_LENGTH:
+        raise ValueError(f"{field} must be at most {MAX_NAME_LENGTH} characters")
+    return value
 
 
 def _slugify(value: str) -> str:
@@ -56,6 +67,8 @@ def generate_parametric_model(model_name: str, dimensions: dict[str, float]) -> 
     model_name = _require_text(model_name, "model_name")
     if not isinstance(dimensions, dict) or not dimensions:
         raise ValueError("dimensions must be a non-empty object of name -> value")
+    if len(dimensions) > MAX_DIMENSIONS:
+        raise ValueError(f"dimensions may contain at most {MAX_DIMENSIONS} entries")
     cleaned: dict[str, float] = {}
     for key, value in dimensions.items():
         name = _require_text(key, "dimension name")
@@ -63,6 +76,10 @@ def generate_parametric_model(model_name: str, dimensions: dict[str, float]) -> 
             raise ValueError(f"dimension '{name}' must be a number")
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"dimension '{name}' must be a positive, finite number")
+        if name in cleaned:
+            # {" length": 1, "length": 2} would otherwise silently keep
+            # only the second value and record a wrong specification.
+            raise ValueError(f"duplicate dimension name after trimming: '{name}'")
         cleaned[name] = float(value)
     return {
         "model_name": model_name,
@@ -118,6 +135,34 @@ def export_design(model_name: str, format_name: str = "step") -> dict[str, Any]:
         "status": "export_requested",
         "note": "No file was written; a connected CAD backend performs the export.",
     }
+
+
+@mcp.tool()
+def analyze_cantilever_beam(
+    length_m: float,
+    width_m: float,
+    height_m: float,
+    tip_load_n: float,
+    material: str = "structural_steel",
+    include_self_weight: bool = True,
+) -> dict[str, Any]:
+    """Real beam sizing check: stress, tip deflection, safety factor.
+
+    Closed-form Euler-Bernoulli analysis of a rectangular cantilever with a
+    tip point load (SI units). ``height_m`` is the section depth in the
+    bending direction. Materials: structural_steel, aluminium_6061_t6,
+    titanium_ti6al4v, abs_plastic (typical preset properties). The result
+    includes warnings when the geometry or stress leaves the range where
+    the theory is valid.
+    """
+    return analyze_cantilever(
+        length_m=length_m,
+        width_m=width_m,
+        height_m=height_m,
+        tip_load_n=tip_load_n,
+        material=material,
+        include_self_weight=include_self_weight,
+    )
 
 
 def main() -> None:

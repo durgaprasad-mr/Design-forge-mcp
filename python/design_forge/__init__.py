@@ -1,6 +1,6 @@
 """DesignForge MCP package."""
 
-__all__ = ["create_design_session", "generate_parametric_model", "inspect_model", "export_design"]
+__all__ = ["create_design_session", "generate_parametric_model", "inspect_model", "export_design", "analyze_cantilever_beam"]
 
 
 def __getattr__(name: str):
