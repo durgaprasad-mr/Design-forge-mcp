@@ -1,74 +1,33 @@
-# Tools
+# Execution model
 
-The Python MCP server exposes a small but extensible set of CAD-oriented operations.
+## MCP tool execution
 
-## Available tools
+An MCP client launches `python -m design_forge.server` and talks to it over stdin/stdout using the Model Context Protocol. Each tool call runs in-process, validates its arguments, and returns a JSON payload. Invalid arguments come back as tool errors.
 
-| Tool | Purpose |
-| --- | --- |
-| `create_design_session` | Create a new design session or project workspace |
-| `generate_parametric_model` | Generate a parametric model specification with dimensions |
-| `inspect_model` | Inspect a model and summarize components |
-| `export_design` | Export a design to a supported format |
+The tools can also be called as plain Python functions, which is how the tests and examples use them:
 
-## Tool behavior
+```python
+from design_forge.server import generate_parametric_model
 
-### `create_design_session`
-
-Creates a new session ID and workspace metadata for a project.
-
-Example:
-
-```json
-{
-  "project_name": "bracket-assembly",
-  "design_type": "mechanical"
-}
+result = generate_parametric_model(
+    model_name="bearing_support",
+    dimensions={"length": 45.0, "radius": 18.0},
+)
+print(result)
 ```
 
-### `generate_parametric_model`
+## Java task API execution
 
-Accepts a model name and a dimensions dictionary. This is useful for parametric design flows and downstream CAD generation.
+The Spring Boot service is a separate process with an in-memory task store:
 
-Example:
-
-```json
-{
-  "model_name": "mounting_bracket",
-  "dimensions": {
-    "length": 120.0,
-    "width": 80.0,
-    "height": 45.0
-  }
-}
+```http
+GET  /api/design
+POST /api/design          { "id": "t1", "projectName": "bracket", "designType": "mechanical" }
+GET  /api/design/{id}
 ```
 
-### `inspect_model`
+`POST` returns `201` with the stored task (`status` defaults to `created`), `409` if the `id` already exists, and `400` if required fields are blank or `exportFormat` is not one of `step`/`stl`/`obj`/`png`. The Python and Java processes do not call each other.
 
-Returns summary metadata about a model, including components and warnings.
+## What does not execute yet
 
-### `export_design`
-
-Exports a model to a supported file format. Supported output formats include:
-
-- `step`
-- `stl`
-- `obj`
-- `png`
-
-## Future tool additions
-
-This project is intended to evolve toward advanced design operations such as:
-
-- `create_document`
-- `list_documents`
-- `create_object`
-- `edit_object`
-- `delete_object`
-- `execute_code`
-- `execute_code_async`
-- `run_fem_analysis`
-- `get_view`
-- `insert_part_from_library`
-
-These are modeled after the original FreeCAD MCP tool set and can be implemented as the CAD bridge matures.
+There is no CAD generation, FEM solving, background job queue, or file export in this repository. `generate_parametric_model` records a specification, `inspect_model` reports metadata only, and `export_design` records a request. A future CAD bridge (for example FreeCAD) is where real execution would plug in, behind the same tool signatures.

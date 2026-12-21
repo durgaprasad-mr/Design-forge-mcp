@@ -1,12 +1,13 @@
-# .gitignore
-
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 .pytest_cache/
+*.egg-info/
+build/
+dist/
+exports/
 .idea/
 .vscode/
 .DS_Store
 .mvn/
-.target/
-build/
+target/

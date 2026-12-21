@@ -1,23 +1,26 @@
 [project]
 name = "design-forge-mcp"
 version = "0.1.0"
-description = "DesignForge MCP server with Python and Java orchestration"
+description = "MCP server for CAD design workflows: sessions, parametric model specifications, and export requests"
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+keywords = ["mcp", "model-context-protocol", "cad", "freecad", "design-automation"]
+# mcp 2.x renamed FastMCP to MCPServer; the server code targets the 1.x API,
+# so cap the version until it is migrated.
 dependencies = [
-  "mcp>=1.0.0",
-  "pydantic>=2.0.0",
-  "fastapi>=0.110.0",
-  "uvicorn>=0.29.0",
-  "requests>=2.31.0",
+  "mcp>=1.0.0,<2.0.0",
 ]
 
 [project.scripts]
 designforge = "design_forge.server:main"
 
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 package-dir = {"" = "."}
+
+[tool.setuptools.packages.find]
+include = ["design_forge*"]

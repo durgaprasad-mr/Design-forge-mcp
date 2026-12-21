@@ -1,3 +1,3 @@
 # Local helper scripts
 
-This repository includes simple developer scripts for running both stacks.
+There are no helper scripts yet. Use the repository `Makefile` (`make python`, `make run`, `make test`, `make java`) or the commands in the README.

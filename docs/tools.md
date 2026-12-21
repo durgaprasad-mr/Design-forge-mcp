@@ -1,103 +1,35 @@
-# Configuration
+# Tools
 
-This project supports local configuration for both the Python MCP server and the Java REST API.
+The Python MCP server (`designforge`, stdio) exposes exactly four tools. All of them validate their inputs and return structured metadata; none of them drives a CAD kernel yet, and their results say so.
 
-## Python MCP settings
+| Tool | Arguments | Returns |
+| --- | --- | --- |
+| `create_design_session` | `project_name: str`, `design_type: str` | `session_id` (unique, slugified), `status: created` |
+| `generate_parametric_model` | `model_name: str`, `dimensions: {name: positive number}` | The validated specification, `status: ready_for_generation` |
+| `inspect_model` | `model_name: str` | `status: metadata_only`, empty `components`, and a warning that no geometry was inspected |
+| `export_design` | `model_name: str`, `format_name: str = "step"` | `status: export_requested` and the intended `output_path`; no file is written |
 
-The Python server is configured through environment variables and the MCP client config.
+## Validation rules
 
-### Example MCP client config
+- Names must be non-empty strings.
+- `dimensions` must be a non-empty object; every value must be a positive, finite number (booleans and numeric strings are rejected).
+- `format_name` must be one of `step`, `stl`, `obj`, `png` (case-insensitive).
+- `model_name` for export may only contain letters, digits, `.`, `_`, `-` — path separators and `..` are rejected.
 
-```json
-{
-  "mcpServers": {
-    "designforge": {
-      "command": "python",
-      "args": ["-m", "design_forge.server"]
-    }
-  }
-}
-```
-
-You can also set environment variables:
+## Examples
 
 ```json
-{
-  "mcpServers": {
-    "designforge": {
-      "command": "python",
-      "args": ["-m", "design_forge.server"],
-      "env": {
-        "DESIGNFORGE_ENV": "development",
-        "DESIGNFORGE_LOG_LEVEL": "INFO"
-      }
-    }
-  }
-}
+{ "project_name": "bracket-assembly", "design_type": "mechanical" }
 ```
 
-## Java API settings
-
-The Java service uses Spring Boot defaults. You can override them in:
-
-```properties
-# java/src/main/resources/application.properties
-server.port=8080
-spring.application.name=designforge
-logging.level.root=INFO
+```json
+{ "model_name": "mounting_bracket", "dimensions": { "length": 120.0, "width": 80.0, "height": 45.0 } }
 ```
 
-Example:
-
-```properties
-server.port=8080
-spring.datasource.url=jdbc:postgresql://localhost:5432/designforge
-spring.datasource.username=postgres
-spring.datasource.password=postgres
-spring.jpa.hibernate.ddl-auto=update
+```json
+{ "model_name": "mounting_bracket", "format_name": "stl" }
 ```
 
-## Common environment variables
+## Planned tools (not implemented)
 
-| Variable | Purpose |
-| --- | --- |
-| `DESIGNFORGE_ENV` | Runtime environment (`development`, `staging`, `production`) |
-| `DESIGNFORGE_LOG_LEVEL` | Logging verbosity |
-| `FREECAD_PATH` | Optional path to the FreeCAD executable |
-| `FREECAD_MCP_TOKEN` | Optional auth token for secure remote access |
-| `POSTGRES_URL` | Database connection string |
-
-## Security guidance
-
-If the system is exposed beyond localhost:
-
-- use a secure token or authentication layer
-- restrict allowed IP ranges
-- avoid exposing raw FreeCAD execution endpoints publicly
-- prefer an SSH tunnel or private network for remote access
-
-## Local development example
-
-```bash
-export DESIGNFORGE_ENV=development
-export DESIGNFORGE_LOG_LEVEL=DEBUG
-export FREECAD_PATH="/usr/bin/freecad"
-```
-
-Then start the Python server and Java API separately.
-
-## Ports
-
-| Service | Default Port |
-| --- | --- |
-| Python MCP server | stdin/stdout over client channel |
-| Java API | 8080 |
-| PostgreSQL | 5432 |
-
-## Remote connection model
-
-The original FreeCAD MCP project exposes a remote RPC bridge and auth tokens. This repository follows a similar security philosophy:
-
-- keep machine-to-machine connections private
-- require tokens for network access
-- never expose arbitrary code execution to the public internet
+A CAD bridge would add tools such as `create_document`, `create_object`, `edit_object`, `execute_code`, and `run_fem_analysis`. They do not exist in the server today; do not configure a client expecting them.

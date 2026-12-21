@@ -1,16 +1,13 @@
-version: "3.9"
-
 services:
+  # Stdio MCP server: no network port. Only useful with a client attached
+  # to its stdin/stdout (for example `docker compose run --rm python-server`).
   python-server:
     build:
       context: ./python
-    command: python -m design_forge.server
-    ports:
-      - "8000:8000"
+    stdin_open: true
 
   java-api:
     build:
       context: ./java
-    command: java -jar target/designforge-java-0.1.0.jar
     ports:
       - "8080:8080"

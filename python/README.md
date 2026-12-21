@@ -1,14 +1,15 @@
-# DesignForge MCP
+# DesignForge MCP — Python package
 
-A hybrid design-automation stack built with Python and Java.
+The Python MCP server for DesignForge MCP. It exposes four validated design-workflow tools (`create_design_session`, `generate_parametric_model`, `inspect_model`, `export_design`) over stdio. The tools handle design metadata and specifications; they do not drive a CAD kernel yet.
 
-## Project goals
+Install and run (Python 3.10+):
 
-- expose CAD and model operations through an MCP server
-- allow AI-driven parametric design and verification
-- provide a Java service for orchestration and API integration
-- support session-based design workflows with versioning and exports
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -U pip
+pip install -e .
+python -m design_forge.server
+```
 
-## Python package
-
-This package contains the Python MCP server and tool wrappers.
+See the repository README for MCP client configuration, the tool reference, and honest limitations.

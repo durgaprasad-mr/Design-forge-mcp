@@ -1,54 +1,32 @@
-# DesignForge MCP
+# Installation
 
-A hybrid design-automation platform inspired by the original FreeCAD MCP project, but extended with a Python-first MCP layer and a Java orchestration service for real-world engineering workflows.
+DesignForge MCP has two independent parts: the Python MCP server and the optional Java task API. Install either or both.
 
-This project is designed for AI assistants and engineering agents that need to:
+## Requirements
 
-- create and manage CAD design sessions
-- execute parametric design logic
-- inspect and validate models
-- generate export artifacts
-- orchestrate engineering tasks via Java APIs
-- integrate with CAD runtimes, simulations, and downstream automation
+- Python 3.10+ for the MCP server
+- JDK 21 and Maven 3.6.3+ for the Java API (there is no Maven wrapper in this repo; use your installed `mvn`)
 
-## Demo
+## Python MCP server
 
-The original project demonstrates the kind of design workflow this stack is intended to support:
-
-![Designing a flange in FreeCAD](https://raw.githubusercontent.com/neka-nat/freecad-mcp/main/assets/freecad_mcp4.gif)
-
-## Architecture
-
-DesignForge MCP is intentionally dual-layered:
-
-- Python service: MCP server, model generation, FreeCAD bridge integration, local execution
-- Java service: REST API, orchestration, task lifecycle, persistence-ready backend
-- Shared workflow: request -> validate -> generate -> simulate -> export -> version
-
-## Repository layout
-
-- `python/` — Python MCP server and tool implementations
-- `java/` — Java Spring Boot orchestration API
-- `docs/` — installation, configuration, tools, execution, examples
-- `examples/` — sample scripts and design workflows
-- `scripts/` — local setup helpers
-
-## Quick start
-
-### 1) Python MCP server
+From the repository root:
 
 ```bash
 cd python
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -U pip
 pip install -e .
 python -m design_forge.server
 ```
 
-### 2) Java service
+The server speaks MCP over stdin/stdout and waits silently for a client; Ctrl+C stops it. The installed `designforge` command is equivalent. See the README for the MCP client configuration snippet.
 
-Install JDK 21 and Maven 3.6.3 or newer.
+The package pins `mcp>=1.0.0,<2.0.0` because mcp 2.x renamed `FastMCP` to `MCPServer`; an uncapped install fails on import.
+
+## Java task API
+
+From the repository root:
 
 ```bash
 cd java
@@ -56,63 +34,14 @@ mvn clean package
 java -jar target/designforge-java-0.1.0.jar
 ```
 
-### 3) Example MCP client config
+The API listens on http://localhost:8080 (`GET`/`POST /api/design`, `GET /api/design/{id}`). Tasks are stored in memory only.
 
-```json
-{
-  "mcpServers": {
-    "designforge": {
-      "command": "python",
-      "args": ["-m", "design_forge.server"]
-    }
-  }
-}
-```
+## Docker (optional)
 
-## What makes this project different from the original FreeCAD MCP
+`docker compose up --build` builds both services. Note the Python service is a stdio MCP server with no network port; in a container it only does something with a client attached to its stdin/stdout. The Java API is reachable on port 8080.
 
-This project keeps the same overall mission—AI-driven CAD design—but adds:
+## Troubleshooting
 
-- Java-based orchestration and REST API
-- project/session/task tracking
-- export lifecycle and artifact metadata
-- parametric design templates
-- orchestration between clients and independent services
-- a path toward enterprise automation, persistence, and workflow integration
-
-## Documentation
-
-| Guide | Contents |
-| --- | --- |
-| [Installation](docs/installation.md) | Setup for Python, Java, and optional CAD integration |
-| [Configuration](docs/configuration.md) | Environment variables, ports, client config, security |
-| [Tools](docs/tools.md) | Available MCP tools and their purpose |
-| [Code execution](docs/execution.md) | Execution modes, async jobs, and orchestration patterns |
-| [Demos and examples](docs/examples.md) | Example workflows, design scripts, and inspiration |
-
-## Current capabilities
-
-The Python MCP server includes these tools:
-
-- `create_design_session`
-- `generate_parametric_model`
-- `inspect_model`
-- `export_design`
-
-The Java service includes a REST API for designing tasks and managing design metadata.
-
-## Roadmap
-
-Planned extensions include:
-
-- FreeCAD native bridge and geometry operations
-- PostgreSQL persistence layer
-- design version history and snapshots
-- FEM/simulation integration
-- frontend dashboard with React or Next.js
-- authentication and RBAC
-- artifact storage and BOM generation
-
-## License
-
-MIT
+- `ModuleNotFoundError: No module named 'mcp.server.fastmcp'` — you installed mcp 2.x outside the package pins. Reinstall with `pip install -e .` inside the virtual environment.
+- MCP client cannot find the server — the client config `command` must be the virtual environment's Python (absolute path), not a bare `python`, unless that Python has the package installed.
+- Java build failures — check `java -version` reports 21 and `mvn -version` works.

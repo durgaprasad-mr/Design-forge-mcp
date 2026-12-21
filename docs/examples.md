@@ -1,68 +1,35 @@
-# Code execution
+# Examples
 
-DesignForge MCP follows a layered execution model. The Python MCP layer handles direct tool calls, while the Java service manages orchestration and task lifecycle.
+## Parametric specification example
 
-## Execution model
+`examples/cantilever_fem.py` builds a validated parametric specification and an export request for a cantilever-style part. Despite the filename, it runs no FEM solver — there is no solver in this repository yet.
 
-### 1. MCP tool execution
-
-When a client invokes an MCP tool, the Python server executes the requested action in-process. For example:
-
-```python
-from design_forge.server import generate_parametric_model
-
-result = generate_parametric_model(
-    model_name="bearing_support",
-    dimensions={"length": 45.0, "radius": 18.0}
-)
+```bash
+pip install -e ./python
+python examples/cantilever_fem.py
 ```
 
-### 2. Java orchestration
-
-The Java API can receive REST calls for task metadata and status tracking.
-
-Example endpoint:
-
-```http
-GET /api/design
-POST /api/design
-GET /api/design/{id}
-```
-
-### 3. CAD-generation bridge
-
-When a real CAD runtime is connected, the Python layer can hand off generation tasks to the FreeCAD bridge or another model engine.
-
-## Background jobs
-
-For long-running operations, the Python layer can be extended to support:
-
-- async generation tasks
-- worker-thread execution
-- queued geometry operations
-- progress status polling
-- failure tracebacks
-
-A design flow could look like:
+Expected output (values, not a rendered model):
 
 ```text
-client request -> python tool -> queue task -> java status endpoint -> result export
+{'model_name': 'cantilever_demo', 'dimensions': {'length': 200.0, 'width': 30.0, 'thickness': 8.0, 'load': 1000.0}, 'status': 'ready_for_generation', 'summary': "Specification for 'cantilever_demo' recorded with 4 parameter(s); no geometry generated yet"}
+{'model_name': 'cantilever_demo', 'format': 'step', 'output_path': 'exports/cantilever_demo.step', 'status': 'export_requested', 'note': 'No file was written; a connected CAD backend performs the export.'}
 ```
 
-## Recommended patterns
+## Calling the tools from Python
 
-- Keep all direct CAD operations in the Python layer.
-- Keep lifecycle state, user identity, and project metadata in Java.
-- Store export artifacts and design metadata in a database.
-- Use the Java layer for API exposure and auditability.
+```python
+from design_forge.server import create_design_session, export_design, generate_parametric_model
 
-## Timeout and reliability guidance
+session = create_design_session(project_name="pump_mount", design_type="mechanical")
+model = generate_parametric_model(
+    model_name="wall_bracket",
+    dimensions={"length": 120.0, "width": 80.0, "height": 30.0, "thickness": 5.0},
+)
+export = export_design("wall_bracket", format_name="step")
+print(session, model, export)
+```
 
-For real geometry generation and FEM workloads:
+## Calling the tools from an MCP client
 
-- use queueing for long-running tasks
-- keep a clear job ID and status endpoint
-- surface exceptions with traceback data
-- avoid running GUI-blocking tasks from the main API thread
-
-This mirrors the robust design model used by the original FreeCAD MCP project, but it is applied in a more service-oriented architecture.
+Configure the client as shown in the README, then ask it to create a session, generate a parametric model with named dimensions, and request an export. The client will show the same JSON payloads as above.
