@@ -82,17 +82,7 @@ Tasks live in an in-memory map, so they are lost on restart. There is no databas
 
 ## How it works
 
-```text
-MCP client ──stdio──▶ Python MCP server (design_forge.server)
-                          ├─ create_design_session      → session record
-                          ├─ generate_parametric_model  → validated specification
-                          ├─ inspect_model              → metadata-only report
-                          └─ export_design              → export request
-                                   │
-                                   └─ (planned) FreeCAD / CAD bridge → real geometry
-
-REST client ──HTTP──▶ Java Spring Boot API (/api/design) → in-memory task store
-```
+![How DesignForge works: an MCP client talks over stdio to the Python MCP server and its four tools, with a planned FreeCAD bridge; a separate REST client uses the Java Spring Boot API](docs/assets/how-it-works.png)
 
 The Python layer is where a CAD bridge belongs: each tool already validates its inputs and returns a structured payload a bridge can consume. The Java layer is a plain task registry a dashboard or orchestrator can poll.
 
