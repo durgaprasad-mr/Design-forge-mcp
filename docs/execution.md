@@ -28,6 +28,10 @@ GET  /api/design/{id}
 
 `POST` returns `201` with the stored task (`status` defaults to `created`), `409` if the `id` already exists, and `400` if required fields are blank or `exportFormat` is not one of `step`/`stl`/`obj`/`png`. The Python and Java processes do not call each other.
 
+## FreeCAD bridge execution
+
+`export_freecad_macro` validates a parametric spec (millimetres) and returns the JSON spec plus a FreeCAD macro, without running anything. `build_with_freecad` writes `<model>_spec.json` and `<model>_freecad.py` under a relative `output_dir`, then — if a FreeCAD command-line binary is found (`DESIGNFORGE_FREECAD_CMD`, else `freecadcmd`/`FreeCADCmd` on PATH) — runs it as a subprocess with a 120-second timeout and the output path in `DESIGNFORGE_OUTPUT`. It reports `exported` only when the binary exits 0 and the STEP/STL/FCStd file exists non-empty; otherwise `freecad_not_found` or `freecad_failed` with the captured output. See [freecad-bridge.md](freecad-bridge.md) for install steps.
+
 ## What does not execute yet
 
-There is no CAD generation, FEM solving, background job queue, or file export in this repository. `generate_parametric_model` records a specification, `inspect_model` reports metadata only, and `export_design` records a request. A future CAD bridge (for example FreeCAD) is where real execution would plug in, behind the same tool signatures.
+There is no FEM solving, background job queue, sketch-based modelling, or geometry inspection in this repository. `generate_parametric_model` records a specification, `inspect_model` reports metadata only, and `export_design` records a request.

@@ -1,13 +1,13 @@
 """DesignForge MCP server.
 
-Exposes five design-workflow tools over the Model Context Protocol (stdio).
+Exposes seven design-workflow tools over the Model Context Protocol (stdio).
 Four build and validate design *metadata* — session records, parametric
-model specifications, and export requests; the fifth
-(``analyze_cantilever_beam``) computes real closed-form beam mechanics
-(see :mod:`design_forge.beam`). None of them drives a
-CAD kernel: no geometry is generated, inspected, or written to disk until a
-CAD backend (for example a FreeCAD bridge) is connected. Tool results say so
-explicitly instead of claiming work that did not happen.
+model specifications, and export requests; ``analyze_cantilever_beam``
+computes real closed-form beam mechanics (see :mod:`design_forge.beam`);
+and the two FreeCAD bridge tools (see :mod:`design_forge.freecad_bridge`)
+turn a parametric spec into a runnable FreeCAD macro, and run it through
+a real FreeCAD binary when one is installed. Tool results say exactly how
+far each operation got instead of claiming work that did not happen.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from .beam import analyze_cantilever
+from .freecad_bridge import build_spec, find_freecad_command, generate_macro, run_bridge
 
 mcp = FastMCP("designforge")
 
@@ -105,8 +106,9 @@ def inspect_model(model_name: str) -> dict[str, Any]:
         "status": "metadata_only",
         "components": [],
         "warnings": [
-            "No CAD backend is connected, so no geometry was inspected. "
-            "Connect a CAD runtime (for example FreeCAD) for real inspection."
+            "inspect_model has no geometry store to read, so nothing was "
+            "inspected. Use export_freecad_macro / build_with_freecad to "
+            "build a part from a parametric spec."
         ],
     }
 
@@ -115,8 +117,9 @@ def inspect_model(model_name: str) -> dict[str, Any]:
 def export_design(model_name: str, format_name: str = "step") -> dict[str, Any]:
     """Record an export request for a model (STEP, STL, OBJ, or PNG).
 
-    No file is written until a CAD backend is connected; ``output_path`` is
-    the intended destination, not an existing file.
+    No file is written by this tool; ``output_path`` is the intended
+    destination. Use ``build_with_freecad`` to actually build and export
+    a parametric part (box/cylinder/sphere/cone, dimensions in mm).
     """
     model_name = _require_text(model_name, "model_name")
     if not _SAFE_MODEL_NAME.match(model_name) or ".." in model_name:
@@ -133,7 +136,7 @@ def export_design(model_name: str, format_name: str = "step") -> dict[str, Any]:
         "format": fmt,
         "output_path": f"exports/{model_name}.{fmt}",
         "status": "export_requested",
-        "note": "No file was written; a connected CAD backend performs the export.",
+        "note": "No file was written; use build_with_freecad to build and export the part.",
     }
 
 
@@ -162,6 +165,75 @@ def analyze_cantilever_beam(
         tip_load_n=tip_load_n,
         material=material,
         include_self_weight=include_self_weight,
+    )
+
+@mcp.tool()
+def export_freecad_macro(
+    model_name: str,
+    dimensions: dict[str, float],
+    shape: str = "box",
+    holes: list[dict[str, float]] | None = None,
+    format_name: str = "step",
+) -> dict[str, Any]:
+    """Generate a runnable FreeCAD macro + JSON spec from a parametric design.
+
+    Dimensions are millimetres. ``shape`` is box (length/width/height,
+    optional vertical through-``holes`` as {"diameter", "x", "y"} from the
+    corner), cylinder (radius/height), sphere (radius) or cone
+    (radius1/radius2/height). The returned macro builds the solid in
+    FreeCAD, checks it is valid and closed, and exports STEP/STL/FCStd;
+    run it with ``freecadcmd <macro>.py``. No geometry is built by this
+    tool itself — use ``build_with_freecad`` for that.
+    """
+    spec = build_spec(model_name, dimensions, shape=shape, holes=holes)
+    macro = generate_macro(spec, format_name=format_name)
+    fmt = format_name.strip().lower()
+    return {
+        "model_name": spec["model_name"],
+        "status": "macro_generated",
+        "format": fmt,
+        "spec": spec,
+        "macro_filename": f"{spec['model_name']}_freecad.py",
+        "macro": macro,
+        "run_command": f"freecadcmd {spec['model_name']}_freecad.py",
+        "freecad_available": find_freecad_command() is not None,
+        "note": (
+            "Macro and spec generated; no geometry was built yet. Run the "
+            "macro with FreeCAD, or call build_with_freecad to do it here."
+        ),
+    }
+
+
+@mcp.tool()
+def build_with_freecad(
+    model_name: str,
+    dimensions: dict[str, float],
+    shape: str = "box",
+    holes: list[dict[str, float]] | None = None,
+    format_name: str = "step",
+    output_dir: str = "exports",
+) -> dict[str, Any]:
+    """Build a parametric part with a real FreeCAD binary and export it.
+
+    Same spec as ``export_freecad_macro`` (millimetres). Writes the spec
+    JSON, the FreeCAD macro and — only when a FreeCAD command-line binary
+    is installed (``freecadcmd`` on PATH or ``DESIGNFORGE_FREECAD_CMD``) —
+    the exported STEP/STL/FCStd file under ``output_dir`` (a relative
+    path). Without FreeCAD the status is ``freecad_not_found`` and no
+    geometry file is claimed.
+    """
+    if not isinstance(output_dir, str) or not output_dir.strip():
+        raise ValueError("output_dir must be a non-empty relative path")
+    output_dir = output_dir.strip()
+    if output_dir.startswith(("/", "~")) or ".." in output_dir.split("/"):
+        raise ValueError("output_dir must be a relative path without '..'")
+    return run_bridge(
+        model_name,
+        dimensions,
+        shape=shape,
+        holes=holes,
+        format_name=format_name,
+        output_dir=output_dir,
     )
 
 

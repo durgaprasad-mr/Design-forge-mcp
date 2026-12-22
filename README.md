@@ -11,11 +11,11 @@ DesignForge MCP is a small, two-part starter for CAD design workflows driven by 
 
 ![DesignForge MCP overview: an MCP client calls the Python server's tools, with an optional Java task API alongside](docs/assets/design-forge-overview.png)
 
-**Scope:** four of the Python tools create and validate design *metadata* — session records, parametric model specifications, and export requests. They do **not** drive a CAD kernel yet: no geometry is generated, inspected, or written to disk, and tool results say so explicitly. The fifth tool, `analyze_cantilever_beam`, does compute real numbers: closed-form Euler–Bernoulli stress, deflection, and safety factor for a rectangular cantilever, with warnings when the input leaves the range where that theory is valid. The intended next step is a FreeCAD (or similar) bridge behind the same tool interface. If you want working CAD control today, this is a scaffold plus a beam calculator, not a finished CAD agent.
+**Scope:** four of the Python tools create and validate design *metadata* — session records, parametric model specifications, and export requests. `analyze_cantilever_beam` computes real numbers: closed-form Euler–Bernoulli stress, deflection, and safety factor for a rectangular cantilever, with warnings when the input leaves the range where that theory is valid. The two FreeCAD bridge tools turn a parametric spec (box/cylinder/sphere/cone, optional through-holes, millimetres) into a runnable FreeCAD macro plus JSON spec, and — when a FreeCAD binary is installed — build the solid and export STEP/STL/FCStd. FreeCAD is not bundled: without it the bridge reports `freecad_not_found` and claims no geometry file. This is a scaffold plus a beam calculator plus a primitive-parts FreeCAD bridge, not a finished CAD agent.
 
 ## Tools
 
-The MCP server (`designforge`) exposes exactly five tools:
+The MCP server (`designforge`) exposes exactly seven tools:
 
 | Tool | Arguments | What it returns |
 | --- | --- | --- |
@@ -24,6 +24,8 @@ The MCP server (`designforge`) exposes exactly five tools:
 | `inspect_model` | `model_name` | `status: metadata_only` with a warning — no components are invented without a CAD backend |
 | `export_design` | `model_name`, `format_name` (`step`/`stl`/`obj`/`png`, default `step`) | An export *request* with the intended `output_path`; no file is written yet |
 | `analyze_cantilever_beam` | `length_m`, `width_m`, `height_m`, `tip_load_n`, optional `material`, `include_self_weight` | Real closed-form results: peak bending/shear stress, tip deflection and slope, safety factor against yield, plus validity warnings |
+| `export_freecad_macro` | `model_name`, `dimensions` (mm), optional `shape` (`box`/`cylinder`/`sphere`/`cone`), `holes`, `format_name` (`step`/`stl`/`fcstd`) | A validated JSON spec (analytic volume/bounding box) and a runnable FreeCAD macro; no geometry built yet |
+| `build_with_freecad` | Same spec, plus optional relative `output_dir` | Writes spec + macro, runs a real FreeCAD binary if installed, and returns `exported` only with a non-empty STEP/STL/FCStd file; otherwise `freecad_not_found`/`freecad_failed` |
 
 Invalid input (blank names, empty/non-positive/non-finite dimensions, unsupported formats, path separators in model names) is rejected with an error instead of being silently accepted.
 
@@ -60,7 +62,7 @@ Point your MCP client at the virtual environment's Python so the package is impo
 }
 ```
 
-On Windows the command path ends in `.venv\Scripts\python.exe`. After restarting the client, the five tools above should be listed under the `designforge` server.
+On Windows the command path ends in `.venv\Scripts\python.exe`. After restarting the client, the seven tools above should be listed under the `designforge` server.
 
 ## Optional: Java task API
 
@@ -84,13 +86,13 @@ Tasks live in an in-memory map, so they are lost on restart. There is no databas
 
 ![How DesignForge works: an MCP client talks over stdio to the Python MCP server and its four tools, with a planned FreeCAD bridge; a separate REST client uses the Java Spring Boot API](docs/assets/how-it-works.png)
 
-The Python layer is where a CAD bridge belongs: each tool already validates its inputs and returns a structured payload a bridge can consume. The Java layer is a plain task registry a dashboard or orchestrator can poll.
+The FreeCAD bridge lives in the Python layer (`python/design_forge/freecad_bridge.py`): it validates a parametric spec, generates a FreeCAD macro from it, and runs that macro through `freecadcmd` when FreeCAD is installed — see [docs/freecad-bridge.md](docs/freecad-bridge.md) for install steps and limits. The Java layer is a plain task registry a dashboard or orchestrator can poll.
 
 ## Repository layout
 
 - `python/` — the MCP server package (`design_forge`), its `pyproject.toml`, and unit tests
 - `java/` — the Spring Boot task API
-- `examples/` — a runnable parametric-spec example (`cantilever_fem.py`; spec only, no FEM solver)
+- `examples/` — runnable examples: `cantilever_fem.py` (beam sizing) and `freecad_bracket.py` (FreeCAD bridge; writes spec + macro, builds STEP when FreeCAD is installed)
 - `docs/` — installation, configuration, tools, execution, and examples guides
 - `tests/` — repository-level regression tests
 - `benchmarks/` — beam accuracy/throughput benchmark (also a CI gate)
@@ -143,8 +145,10 @@ pip install -e ./python pytest
 python -m pytest -q tests python/tests
 ```
 
-25 tests: tool validation (including duplicate dimension names after
-trimming, which used to silently overwrite), beam results against
+42 tests: tool validation (including duplicate dimension names after
+trimming, which used to silently overwrite), the FreeCAD bridge (spec
+validation, generated macro executed against mocked FreeCAD modules,
+`run_bridge` against a fake `freecadcmd`), beam results against
 independently written formulas, scaling laws (deflection ∝ L³ and ∝ 1/h³),
 self-weight superposition, material presets/overrides, and every warning
 path. CI runs them on Python 3.10 and 3.12, plus syntax/undefined-name
@@ -153,7 +157,7 @@ on JDK 21, on every push and pull request to `main`.
 
 ## Limitations
 
-- No CAD backend: no geometry generation, inspection, FEM, or file export happens yet.
+- FreeCAD bridge covers four primitives (box with optional through-holes, cylinder, sphere, cone) in millimetres only — no sketches, fillets, assemblies, or FEM. It was tested without FreeCAD installed (mocked FreeCAD modules + a fake `freecadcmd`); the first run against a real FreeCAD binary is the true end-to-end check, and failures come back as `freecad_failed` with FreeCAD's output. `inspect_model` still reports metadata only.
 - Beam analysis is Euler–Bernoulli only: rectangular prismatic sections, static tip load plus self-weight. No fatigue, buckling, stress concentrations, dynamics, or non-rectangular sections — use FEM and a design code for anything load-bearing.
 - Sessions and Java tasks are in-memory only; nothing persists across restarts.
 - The Python server and Java API do not call each other.
@@ -162,11 +166,11 @@ on JDK 21, on every push and pull request to `main`.
 
 ## Documentation
 
-- [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Tools](docs/tools.md) · [Execution model](docs/execution.md) · [Examples](docs/examples.md) · [Architecture](docs/architecture.md)
+- [Installation](docs/installation.md) · [Configuration](docs/configuration.md) · [Tools](docs/tools.md) · [FreeCAD bridge](docs/freecad-bridge.md) · [Execution model](docs/execution.md) · [Examples](docs/examples.md) · [Architecture](docs/architecture.md)
 
 ## Contributing
 
-Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). The most valuable contribution right now is a real CAD bridge (for example FreeCAD) behind the existing tools, with tests.
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Valuable contributions right now: verifying the FreeCAD bridge against a real FreeCAD install, and extending it beyond primitives (sketches, fillets) with tests.
 
 ## License
 

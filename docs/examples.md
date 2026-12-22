@@ -53,3 +53,26 @@ Configure the client as shown in the README, then ask it to create a
 session, generate a parametric model with named dimensions, check the beam
 sizing, and request an export. The client will show the same JSON payloads
 as above.
+
+## FreeCAD bracket example
+
+`examples/freecad_bracket.py` builds a 120×80×10 mm wall bracket with two
+6 mm through-holes through the FreeCAD bridge:
+
+```bash
+pip install -e ./python
+python examples/freecad_bracket.py
+```
+
+Without FreeCAD installed the expected output is:
+
+```text
+status        : freecad_not_found
+volume (mm^3) : 95434.5 (analytic)
+spec          : exports/wall_bracket_spec.json
+macro         : exports/wall_bracket_freecad.py
+```
+
+With FreeCAD installed (`freecadcmd` on PATH or `DESIGNFORGE_FREECAD_CMD`
+set) the status is `exported` and `exports/wall_bracket.step` is written.
+Install steps and limits: [freecad-bridge.md](freecad-bridge.md).
