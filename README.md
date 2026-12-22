@@ -84,7 +84,7 @@ Tasks live in an in-memory map, so they are lost on restart. There is no databas
 
 ## How it works
 
-![How DesignForge works: an MCP client talks over stdio to the Python MCP server and its four tools, with a planned FreeCAD bridge; a separate REST client uses the Java Spring Boot API](docs/assets/how-it-works.png)
+![How DesignForge works: an MCP client talks over stdio to the Python MCP server and its seven tools — four metadata tools, cantilever beam analysis, and two FreeCAD bridge tools that export STEP, STL or FCStd when FreeCAD is installed; a separate REST client uses the Java Spring Boot API](docs/assets/how-it-works.svg)
 
 The FreeCAD bridge lives in the Python layer (`python/design_forge/freecad_bridge.py`): it validates a parametric spec, generates a FreeCAD macro from it, and runs that macro through `freecadcmd` when FreeCAD is installed — see [docs/freecad-bridge.md](docs/freecad-bridge.md) for install steps and limits. The Java layer is a plain task registry a dashboard or orchestrator can poll.
 
