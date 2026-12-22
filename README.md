@@ -11,7 +11,7 @@ DesignForge MCP is a small, two-part starter for CAD design workflows driven by 
 
 ![DesignForge MCP overview: an MCP client calls the Python server's tools, with an optional Java task API alongside](docs/assets/design-forge-overview.png)
 
-**Honest scope:** four of the Python tools create and validate design *metadata* — session records, parametric model specifications, and export requests. They do **not** drive a CAD kernel yet: no geometry is generated, inspected, or written to disk, and tool results say so explicitly. The fifth tool, `analyze_cantilever_beam`, does compute real numbers: closed-form Euler–Bernoulli stress, deflection, and safety factor for a rectangular cantilever, with warnings when the input leaves the range where that theory is valid. The intended next step is a FreeCAD (or similar) bridge behind the same tool interface. If you want working CAD control today, this is a scaffold plus a beam calculator, not a finished CAD agent.
+**Scope:** four of the Python tools create and validate design *metadata* — session records, parametric model specifications, and export requests. They do **not** drive a CAD kernel yet: no geometry is generated, inspected, or written to disk, and tool results say so explicitly. The fifth tool, `analyze_cantilever_beam`, does compute real numbers: closed-form Euler–Bernoulli stress, deflection, and safety factor for a rectangular cantilever, with warnings when the input leaves the range where that theory is valid. The intended next step is a FreeCAD (or similar) bridge behind the same tool interface. If you want working CAD control today, this is a scaffold plus a beam calculator, not a finished CAD agent.
 
 ## Tools
 
