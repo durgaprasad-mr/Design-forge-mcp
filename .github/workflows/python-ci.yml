@@ -54,24 +54,24 @@ jobs:
         working-directory: java
         run: mvn -B test
 
-    freecad-bridge:
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v4
-        - uses: actions/setup-python@v5
-          with:
-            python-version: '3.12'
-        - name: Install FreeCAD (provides freecadcmd)
-          run: |
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends freecad
-            command -v freecadcmd || command -v FreeCADCmd || ls /usr/lib/freecad*/bin/ /usr/bin/*[Ff]ree* 2>/dev/null
-            freecadcmd --version || true
-        - name: Install package
-          run: python -m pip install -e ./python
-        - name: Build bracket in real FreeCAD and export STEP
-          run: |
-            python examples/freecad_bracket.py | tee /tmp/bracket.txt
-            grep -q "status        : exported" /tmp/bracket.txt
-            test -s exports/wall_bracket.step
-            ls -lh exports/
+freecad-bridge:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Install FreeCAD (provides freecadcmd)
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends freecad
+        command -v freecadcmd || command -v FreeCADCmd || ls /usr/lib/freecad*/bin/ /usr/bin/*[Ff]ree* 2>/dev/null
+        freecadcmd --version || true
+    - name: Install package
+      run: python -m pip install -e ./python
+    - name: Build bracket in real FreeCAD and export STEP
+      run: |
+        python examples/freecad_bracket.py | tee /tmp/bracket.txt
+        grep -q "status        : exported" /tmp/bracket.txt
+        test -s exports/wall_bracket.step
+        ls -lh exports/
