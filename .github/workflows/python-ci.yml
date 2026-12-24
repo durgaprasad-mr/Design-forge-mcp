@@ -61,12 +61,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install FreeCAD (provides freecadcmd)
+      - name: Install FreeCAD AppImage (Ubuntu 24.04 has no freecad apt package)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends freecad
-          command -v freecadcmd || command -v FreeCADCmd || ls /usr/lib/freecad*/bin/ /usr/bin/*[Ff]ree* 2>/dev/null
-          freecadcmd --version || true
+          curl -fsSL -o /tmp/FreeCAD.AppImage https://github.com/FreeCAD/FreeCAD/releases/download/26.3/FreeCAD_26.3-Linux-x86_64.AppImage
+          chmod +x /tmp/FreeCAD.AppImage
+          cd /tmp && ./FreeCAD.AppImage --appimage-extract >/dev/null
+          CMD=$(find /tmp/squashfs-root -type f \( -name freecadcmd -o -name FreeCADCmd \) | head -1)
+          test -n "$CMD"
+          echo "DESIGNFORGE_FREECAD_CMD=$CMD" >> "$GITHUB_ENV"
+          "$CMD" --version
       - name: Install package
         run: python -m pip install -e ./python
       - name: Build bracket in real FreeCAD and export STEP
