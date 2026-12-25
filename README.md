@@ -11,6 +11,16 @@
 
 ![DesignForge: prompt, validated spec, exported STEP file](docs/designforge-card-v7.gif)
 
+## Live working
+
+![DesignForge live working: wall bracket spec and macro generated, STEP exported in CI](docs/designforge-live-working.gif)
+
+A real bridge run for a 120x80x10 mm wall bracket with two 6 mm holes:
+validated spec and macro written, analytic volume computed. The
+9,775-byte `wall_bracket.step` export is verified in CI with real
+FreeCAD installed; without FreeCAD locally, DesignForge returns the spec
+and macro and claims no geometry file.
+
 
 **Scope:** DesignForge validates parametric parts (box/cylinder/sphere/cone, optional through-holes, millimetres), computes cantilever beam stress/deflection/safety factor in closed form, and exports through FreeCAD when installed. FreeCAD is the export engine only and is not bundled — without it, DesignForge still returns the validated spec and a runnable macro, and claims no geometry file. This is a primitive-parts design tool plus a beam calculator, not a finished CAD agent.
 
