@@ -14,6 +14,8 @@
 
 **▶ Try it live:** https://designforge-live-demo.vercel.app — enter dimensions, get a validated spec, visual, and downloadable spec/macro in your browser.
 
+![DesignForge live testing: prompt to validated spec to exported STEP file](docs/designforge-system-working-v2.gif)
+
 ![DesignForge: prompt, validated spec, exported STEP file](docs/designforge-card-v7.gif)
 
 
