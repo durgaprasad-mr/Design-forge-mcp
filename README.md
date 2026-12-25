@@ -9,6 +9,8 @@
 
 **DesignForge** turns a plain-language part description into a validated design spec, real beam calculations, and an exported STEP/STL/FCStd file — driven by an AI assistant through [Model Context Protocol](https://modelcontextprotocol.io/) tools. An optional Java Spring Boot service tracks design tasks over REST.
 
+![DesignForge: prompt, validated spec, exported STEP file](docs/designforge-card-v7.gif)
+
 
 **Scope:** DesignForge validates parametric parts (box/cylinder/sphere/cone, optional through-holes, millimetres), computes cantilever beam stress/deflection/safety factor in closed form, and exports through FreeCAD when installed. FreeCAD is the export engine only and is not bundled — without it, DesignForge still returns the validated spec and a runnable macro, and claims no geometry file. This is a primitive-parts design tool plus a beam calculator, not a finished CAD agent.
 
@@ -83,7 +85,6 @@ Tasks live in an in-memory map, so they are lost on restart. There is no databas
 
 ## How it works
 
-![How DesignForge works: prompt and MCP client converge into the DesignForge card — seven MCP tools, STEP/STL/FCStd export](docs/how-it-works.gif)
 
 DesignForge's export layer (`python/design_forge/freecad_bridge.py`) validates the parametric spec, generates the export macro, and exports through FreeCAD when installed — see [docs/freecad-bridge.md](docs/freecad-bridge.md) for install steps and limits. The Java layer is a plain task registry a dashboard or orchestrator can poll.
 
