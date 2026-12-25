@@ -12,11 +12,9 @@
 
 ## Live testing
 
-https://designforge-live-demo.vercel.app — enter dimensions, get a validated spec, visual, and downloadable spec/macro in your browser.
+[Open live testing](https://designforge-live-demo.vercel.app) — enter dimensions, get a validated spec, visual, and downloadable spec/macro in your browser.
 
-![DesignForge live testing, real screenshot: wall bracket prompt, dimensions, bracket result and validated spec](docs/designforge-real-screenshot.png)
-
-![DesignForge: prompt, validated spec, exported STEP file](docs/designforge-card-v7.gif)
+![DesignForge live testing: wall bracket result, validated spec](docs/designforge-live-testing-wide.png)
 
 
 **Scope:** DesignForge validates parametric parts (box/cylinder/sphere/cone, optional through-holes, millimetres), computes cantilever beam stress/deflection/safety factor in closed form, and exports through FreeCAD when installed. FreeCAD is the export engine only and is not bundled — without it, DesignForge still returns the validated spec and a runnable macro, and claims no geometry file. This is a primitive-parts design tool plus a beam calculator, not a finished CAD agent.
@@ -91,6 +89,8 @@ java -jar target/designforge-java-0.1.0.jar   # http://localhost:8080
 Tasks live in an in-memory map, so they are lost on restart. There is no database or authentication.
 
 ## How it works
+
+![DesignForge: prompt, validated spec, exported STEP file](docs/designforge-card-v8.gif)
 
 
 DesignForge's export layer (`python/design_forge/freecad_bridge.py`) validates the parametric spec, generates the export macro, and exports through FreeCAD when installed — see [docs/freecad-bridge.md](docs/freecad-bridge.md) for install steps and limits. The Java layer is a plain task registry a dashboard or orchestrator can poll.
