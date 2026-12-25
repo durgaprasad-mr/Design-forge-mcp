@@ -12,8 +12,6 @@
 
 ## Live testing
 
-[Open live testing](https://designforge-live-demo.vercel.app) — enter dimensions, get a validated spec, visual, and downloadable spec/macro in your browser.
-
 ![DesignForge live testing: wall bracket result, validated spec](docs/designforge-live-testing-wide.png)
 
 
