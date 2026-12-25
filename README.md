@@ -9,6 +9,9 @@
 
 **DesignForge** turns a plain-language part description into a validated design spec, real beam calculations, and an exported STEP/STL/FCStd file — driven by an AI assistant through [Model Context Protocol](https://modelcontextprotocol.io/) tools. An optional Java Spring Boot service tracks design tasks over REST.
 
+
+**▶ Live demo:** https://designforge-live-demo.vercel.app — enter dimensions, get a validated spec, visual, and downloadable spec/macro in your browser.
+
 ![DesignForge: prompt, validated spec, exported STEP file](docs/designforge-card-v7.gif)
 
 ## Live working
