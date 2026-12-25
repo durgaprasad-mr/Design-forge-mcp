@@ -109,7 +109,7 @@ def exec_macro(macro: str, output_path: Path):
     calls: list = []
     with mock.patch.dict(sys.modules, fake_freecad_modules(calls)):
         with mock.patch.dict(os.environ, {"DESIGNFORGE_OUTPUT": str(output_path)}):
-            namespace = {"__name__": "__main__"}
+            namespace = {"__name__": "generated_macro"}  # freecadcmd does not use __main__
             exec(compile(macro, "generated_macro.py", "exec"), namespace)
     return calls
 

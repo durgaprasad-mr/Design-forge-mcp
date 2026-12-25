@@ -347,8 +347,8 @@ def generate_macro(
         "    }))",
         "",
         "",
-        "if __name__ == '__main__':",
-        "    main()",
+        "# freecadcmd does not run scripts as __main__, so call main() directly.",
+        "main()",
         "",
     ]
     return "\n".join(lines)
