@@ -1,4 +1,4 @@
-# DesignForge
+![DesignForge: cantilever beam, 1 kN tip load, 0.458 mm deflection](docs/assets/designforge-beam.svg)
 
 **Describe a part. Get a file a CAD tool can open.**
 
@@ -22,25 +22,34 @@ and claims no geometry.
 | Interface | MCP over stdio, 7 tools |
 | Also in repo | optional Java Spring Boot task API (in-memory, localhost only) |
 
-The beam calculator is checked, not vibes: a 432-case grid against
-the textbook shortcuts `sigma = 6PL/(b h^2)` and
-`delta = 4PL^3/(E b h^3)` agrees to floating-point noise, and CI
-fails if relative error exceeds 1e-9. It warns when the input leaves
-the theory's valid range instead of printing a confident number.
+## Proof, with honest labels
 
-Example — 1 m steel cantilever, 50×100 mm, 1 kN tip load:
+| Check | Result | Label |
+|---|---|---|
+| Beam grid vs textbook shortcuts | 432 cases, relative error < 1e-9 or CI fails | Closed-form, not FEM |
+| 1 m steel cantilever, 50×100 mm, 1 kN | σ 14.31 MPa · δ 0.458 mm · SF 17.5 | Worked example |
+| Export without FreeCAD | `freecad_not_found`, no file claimed | No fake success |
+| `inspect_model` | returns `metadata_only` | Metadata, not geometry |
 
-```text
-peak bending stress : 14.31 MPa
-tip deflection      : 0.458 mm
-safety factor (yield): 17.5
-```
+The beam calculator warns when input leaves Euler–Bernoulli's valid
+range instead of printing a confident number.
 
 ## Live testing
 
 ![How DesignForge works: MCP client to Python server, beam analysis, FreeCAD bridge export](docs/assets/how-it-works.svg)
 
-## Run it
+## How a part flows
+
+```mermaid
+flowchart LR
+    A[MCP client<br/>describe part] --> B[DesignForge<br/>validate spec, mm]
+    B --> C[Beam analysis<br/>σ · δ · safety factor]
+    B --> D[FreeCAD bridge<br/>macro + JSON spec]
+    D -->|FreeCAD installed| E[STEP · STL · FCStd]
+    D -->|not installed| F[freecad_not_found<br/>no geometry claimed]
+```
+
+## Quickstart
 
 ```bash
 git clone https://github.com/durgaprasad-mr/Design-forge-mcp.git
@@ -50,18 +59,29 @@ python -m venv .venv && .venv/bin/pip install -e .
 ```
 
 Point your MCP client at `.venv/bin/python -m design_forge.server`.
-Full setup, tool arguments, and FreeCAD install steps:
-[docs/](docs/) · [FreeCAD bridge](docs/freecad-bridge.md)
 
-## Honest limits
+<details>
+<summary>Setup, tools, FreeCAD install</summary>
+
+Full setup, tool arguments, and FreeCAD install steps:
+[docs/](docs/) · [FreeCAD bridge](docs/freecad-bridge.md) ·
+[tools](docs/tools.md) · [examples](docs/examples.md)
+
+</details>
+
+<details>
+<summary>Honest limits</summary>
 
 - Primitives only. No sketches, fillets, assemblies, or FEM.
 - Beam math is Euler–Bernoulli: rectangular sections, static load.
   Anything load-bearing needs FEM and a design code.
-- Four tools return validated metadata, not geometry —
-  `inspect_model` says `metadata_only` rather than inventing parts.
+- Four tools return validated metadata, not geometry.
 - Sessions and Java tasks live in memory; restart loses them.
 - The Java API has no auth. Do not expose it beyond localhost.
+- Bridge export is verified only where a real FreeCAD binary runs;
+  reports from real installs are the most useful contribution.
 
-MIT. The most useful contribution right now: run the bridge against
-a real FreeCAD install and report what breaks, with a test.
+</details>
+
+MIT. Run the bridge against a real FreeCAD install and report what
+breaks, with a test.
